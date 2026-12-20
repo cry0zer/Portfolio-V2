@@ -1,0 +1,2253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dworddexx</title>
+
+  <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            void: '#040406',
+            surface: 'rgba(10, 11, 15, 0.78)',
+            bone: '#F3F4F2',
+            muted: '#8A8F9B',
+            emeraldAccent: '#2EA878',
+            burgundyAccent: '#5C2230',
+          },
+          fontFamily: {
+            display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js r128 UMD -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #040406;
+      --surface: rgba(10, 11, 15, 0.78);
+      --surface-hover: rgba(15, 17, 23, 0.88);
+      --text: #F3F4F2;
+      --muted: #8A8F9B;
+      --border: rgba(255, 255, 255, 0.07);
+      --border-hover: rgba(255, 255, 255, 0.14);
+      --rim: rgba(255, 255, 255, 0.12);
+      --emerald: #2EA878;
+      --burgundy: #5C2230;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-bounce: cubic-bezier(0.34, 1.42, 0.64, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      cursor: default;
+    }
+
+    a, button {
+      cursor: pointer;
+    }
+
+    /* Layer 0: Deep Atmospheric Halftone Wave Canvas (NEVER blocks clicks) */
+    #phosphor-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Layer 1: Transparent Three.js 3D Scene (NEVER blocks clicks) */
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Layer 2: Ultra-Subtle Scanline Grain & Deep Obsidian Vignette */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.008) 0px,
+          rgba(255, 255, 255, 0.008) 1px,
+          transparent 1px,
+          transparent 4px
+        ),
+        radial-gradient(
+          ellipse 84% 82% at 50% 50%,
+          rgba(4, 4, 6, 0) 42%,
+          rgba(4, 4, 6, 0.48) 78%,
+          rgba(4, 4, 6, 0.88) 100%
+        );
+    }
+
+    /* Refined Dark Satin Glass Cards with Deep Layered Drop Shadows */
+    .matte-card {
+      position: relative;
+      background: var(--surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border);
+      border-top-color: var(--rim);
+      box-shadow:
+        0 28px 70px -12px rgba(0, 0, 0, 0.82),
+        0 12px 26px -8px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: transform 0.36s var(--ease-spring), border-color 0.28s ease, background-color 0.28s ease, box-shadow 0.36s ease;
+    }
+
+    .matte-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      border-top-color: rgba(255, 255, 255, 0.20);
+      box-shadow:
+        0 34px 82px -12px rgba(0, 0, 0, 0.90),
+        0 16px 34px -8px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+
+    /* Cursor-tracking soft monochrome / very faint green spotlight sheen */
+    .spotlight-card {
+      --mx: 50%;
+      --my: 50%;
+      overflow: hidden;
+    }
+
+    .spotlight-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+      background: radial-gradient(
+        260px circle at var(--mx) var(--my),
+        rgba(203, 213, 225, 0.06),
+        rgba(46, 168, 120, 0.04) 40%,
+        transparent 74%
+      );
+    }
+
+    .spotlight-card:hover::after {
+      opacity: 1;
+    }
+
+    /* Subtle Brushed-Silver & Faint-Emerald Rim Border */
+    .rgb-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .rgb-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(148, 163, 184, 0.12) 45%,
+        rgba(46, 168, 120, 0.16) 75%,
+        rgba(255, 255, 255, 0.06) 100%
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.34s ease;
+    }
+
+    .rgb-card.is-featured::before {
+      opacity: 0.9;
+    }
+
+    .rgb-card:hover::before,
+    .cap-card.is-selected::before {
+      opacity: 1;
+    }
+
+    /* Stack Card Selected Expansion */
+    .cap-card .cap-tags {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.4s var(--ease-spring), opacity 0.3s ease, margin-top 0.3s ease;
+    }
+
+    .cap-card.is-selected .cap-tags {
+      max-height: 110px;
+      opacity: 1;
+      margin-top: 14px;
+    }
+
+    /* Floating Top Navigation Pill & Sliding Active Capsule (z-index 30) */
+    .nav-pill-bar {
+      background: rgba(9, 10, 14, 0.84);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-top-color: rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.72),
+        0 6px 18px rgba(0, 0, 0, 0.54),
+        inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    #nav-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 0;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.42s var(--ease-spring), width 0.42s var(--ease-spring);
+      pointer-events: none;
+    }
+
+    .phosphor-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #2EA878;
+      box-shadow: 0 0 10px rgba(46, 168, 120, 0.75);
+      animation: dotPulse 2.8s ease-in-out infinite;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.22); opacity: 1; }
+    }
+
+    /* Full-Viewport Scene Transitions (z-index 10) */
+    .scene {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(28px) scale(0.984);
+      transition: opacity 0.52s var(--ease-spring), transform 0.62s var(--ease-spring);
+    }
+
+    .scene.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+      z-index: 12;
+    }
+
+    .scene.is-above {
+      opacity: 0;
+      transform: translateY(-28px) scale(0.984);
+    }
+
+    .scene .stagger-item {
+      opacity: 0;
+      transform: translateY(18px) scale(0.97);
+      transition: opacity 0.5s var(--ease-spring), transform 0.6s var(--ease-spring);
+    }
+
+    .scene.is-active .stagger-item {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .scene.is-active .stagger-item:nth-child(1) { transition-delay: 0.04s; }
+    .scene.is-active .stagger-item:nth-child(2) { transition-delay: 0.10s; }
+    .scene.is-active .stagger-item:nth-child(3) { transition-delay: 0.16s; }
+    .scene.is-active .stagger-item:nth-child(4) { transition-delay: 0.22s; }
+
+    /* Monumental Kinetic Hero Wordmark with Deep Shadow */
+    .hero-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: clamp(3.3rem, 8.8vw, 7.8rem);
+      line-height: 0.94;
+      letter-spacing: -0.055em;
+      color: var(--text);
+      display: inline-block;
+      text-shadow: 0 16px 42px rgba(0, 0, 0, 0.88), 0 4px 12px rgba(0, 0, 0, 0.65);
+      transition: text-shadow 0.3s var(--ease-spring);
+    }
+
+    .hero-title:hover {
+      text-shadow:
+        -1.5px 0 0 rgba(138, 36, 59, 0.55),
+        1.5px 0 0 rgba(52, 211, 153, 0.50),
+        0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .hero-char {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(34px) scale(0.9);
+      transition: opacity 0.56s var(--ease-spring), transform 0.7s var(--ease-bounce);
+    }
+
+    .hero-char.is-in {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Magnetic Interactive Buttons */
+    .magnetic {
+      transition: transform 0.26s var(--ease-spring), background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.25s ease;
+      will-change: transform;
+    }
+
+    /* Horizontal Projects Showcase Track */
+    #works-viewport {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      cursor: grab;
+      scroll-behavior: smooth;
+    }
+    #works-viewport::-webkit-scrollbar { display: none; }
+    #works-viewport.is-dragging {
+      cursor: grabbing;
+      scroll-behavior: auto;
+    }
+
+    /* Subtle Emerald Copy Flash */
+    @keyframes copyGlow {
+      0% {
+        box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.55), 0 0 22px rgba(52, 211, 153, 0.28);
+        border-color: rgba(52, 211, 153, 0.65);
+      }
+      100% {
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+      }
+    }
+
+    .copied-flash {
+      animation: copyGlow 0.75s var(--ease-spring);
+    }
+
+    /* Project Detail & Aurum CLI Modal (z-index 100) */
+    #project-modal {
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.26s var(--ease-spring);
+    }
+
+    #project-modal.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #project-modal .modal-panel {
+      transform: translateY(22px) scale(0.96);
+      transition: transform 0.38s var(--ease-bounce);
+      box-shadow:
+        0 40px 100px rgba(0, 0, 0, 0.90),
+        0 16px 40px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    #project-modal.is-open .modal-panel {
+      transform: translateY(0) scale(1);
+    }
+
+    /* Authentic Dark Terminal Cursor Blink */
+    .terminal-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 13px;
+      background: #34D399;
+      vertical-align: -2px;
+      margin-left: 4px;
+      animation: cursorBlink 1.1s steps(1) infinite;
+    }
+
+    @keyframes cursorBlink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Hide scrollbar cleanly for mobile horizontal nav & scrollable scenes */
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Responsive adjustments for mobile viewports */
+    @media (max-width: 639px) {
+      .hero-title {
+        font-size: clamp(2.65rem, 13.5vw, 3.8rem);
+      }
+      .nav-pill-bar {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        gap: 0.25rem;
+      }
+      .scene {
+        padding-left: 1rem;
+        padding-right: 1rem;
+      }
+      #works-track {
+        min-height: 320px;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-void text-bone">
+
+  <!-- Layer 0: Deep Atmospheric Obsidian Halftone Wave Canvas -->
+  <canvas id="phosphor-canvas" aria-hidden="true"></canvas>
+
+  <!-- Layer 1: Transparent Three.js Studio Titanium 3D Scene -->
+  <canvas id="webgl-canvas" aria-hidden="true"></canvas>
+
+  <!-- Layer 2: Subtle Scanline Grain & Deep Vignette -->
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <!-- =====================================================================
+       TOP FLOATING NAVIGATION BAR (z-index 30)
+       ===================================================================== -->
+  <header class="fixed top-3 sm:top-6 inset-x-0 z-30 px-2.5 sm:px-4 flex justify-center pointer-events-none">
+    <div class="nav-pill-bar pointer-events-auto rounded-full px-2 sm:px-3.5 py-1.5 flex items-center gap-1.5 sm:gap-4 max-w-full overflow-x-auto no-scrollbar">
+      <!-- Left Brand Button (Returns to Home) -->
+      <button id="brand-home-btn" type="button" class="shrink-0 px-2 sm:px-2.5 py-1 flex items-center gap-2 font-display font-bold text-xs sm:text-sm tracking-[-0.02em] text-bone hover:opacity-90 transition-opacity">
+        <span class="phosphor-dot" aria-hidden="true"></span>
+        <span class="hidden min-[400px]:inline">Dworddexx</span>
+      </button>
+
+      <div class="hidden sm:block h-4 w-px bg-white/10 shrink-0" aria-hidden="true"></div>
+
+      <!-- Center Pill Nav with Sliding Active Capsule -->
+      <nav id="nav-track" class="relative flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full shrink-0">
+        <div id="nav-indicator"></div>
+        <button type="button" class="nav-btn relative z-10 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-[13px] font-medium text-bone transition-colors whitespace-nowrap" data-scene="0" data-i18n="nav.home">Главная</button>
+        <button type="button" class="nav-btn relative z-10 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-[13px] font-medium text-muted hover:text-bone transition-colors whitespace-nowrap" data-scene="1" data-i18n="nav.stack">Стек</button>
+        <button type="button" class="nav-btn relative z-10 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-[13px] font-medium text-muted hover:text-bone transition-colors whitespace-nowrap" data-scene="2" data-i18n="nav.projects">Проекты</button>
+        <button type="button" class="nav-btn relative z-10 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-[13px] font-medium text-muted hover:text-bone transition-colors whitespace-nowrap" data-scene="3" data-i18n="nav.contact">Контакты</button>
+      </nav>
+
+      <!-- Right RU / EN Toggle Pill -->
+      <div class="flex items-center p-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] sm:text-[11px] font-mono shrink-0">
+        <button id="lang-ru" type="button" class="px-2 sm:px-2.5 py-1 rounded-full bg-bone text-void font-semibold transition-all">RU</button>
+        <button id="lang-en" type="button" class="px-2 sm:px-2.5 py-1 rounded-full text-muted hover:text-bone font-medium transition-all">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       SECTION 1: ГЛАВНАЯ / HOME
+       ===================================================================== -->
+  <section id="scene-0" class="scene is-active flex items-center px-5 sm:px-12 lg:px-20 pt-20 pb-10">
+    <div class="max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 items-center pointer-events-none">
+      <div class="lg:col-span-6 pointer-events-auto text-center lg:text-left flex flex-col items-center lg:items-start">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] mb-5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emeraldAccent"></span>
+          <span class="font-mono text-[11px] tracking-wide text-bone/75">cry0zer · AI & Systems</span>
+        </div>
+        <h1 id="hero-wordmark" class="hero-title" aria-label="Dworddexx"></h1>
+        <p class="mt-4 sm:mt-5 text-base sm:text-xl text-bone/95 font-medium tracking-[-0.01em] max-w-xl leading-relaxed drop-shadow-[0_6px_22px_rgba(0,0,0,0.95)]" data-i18n="hero.subtitle">
+          Создаю сайты, ботов в Telegram, программы, ИИ-системы и множество других задач на заказ
+        </p>
+        <div class="mt-4 flex flex-wrap items-center justify-center lg:justify-start gap-2">
+          <span class="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.07] text-bone/90 border border-white/[0.12] backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.55)]" data-i18n="hero.tag.web">Сайты</span>
+          <span class="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.07] text-bone/90 border border-white/[0.12] backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.55)]" data-i18n="hero.tag.tg">Боты в ТГ</span>
+          <span class="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.07] text-bone/90 border border-white/[0.12] backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.55)]" data-i18n="hero.tag.apps">Программы</span>
+          <span class="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.07] text-bone/90 border border-white/[0.12] backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.55)]" data-i18n="hero.tag.ai">ИИ-системы</span>
+          <span class="px-3 py-1 rounded-full text-xs font-mono bg-emeraldAccent/15 text-emeraldAccent border border-emeraldAccent/30 backdrop-blur-md shadow-[0_6px_18px_rgba(0,0,0,0.55)]" data-i18n="hero.tag.custom">На заказ</span>
+        </div>
+        <div class="mt-7 sm:mt-8 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+          <button id="hero-projects-btn" type="button"
+            class="magnetic px-7 py-3.5 rounded-full bg-bone text-void font-semibold text-sm hover:bg-white shadow-[0_12px_32px_rgba(255,255,255,0.12)] inline-flex items-center gap-2.5">
+            <span data-i18n="hero.cta_projects">Проекты</span>
+            <span class="text-base leading-none">→</span>
+          </button>
+          <button id="hero-aurum-btn" type="button"
+            class="magnetic matte-card spotlight-card px-6 py-3.5 rounded-full text-bone font-medium text-sm inline-flex items-center gap-2.5">
+            <span>Aurum AI</span>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-emeraldAccent/10 text-emeraldAccent border border-emeraldAccent/20">CLI</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SECTION 2: СТЕК / STACK
+       ===================================================================== -->
+  <section id="scene-1" class="scene flex flex-col justify-start sm:justify-center px-4 sm:px-12 lg:px-20 pt-24 pb-10 overflow-y-auto no-scrollbar">
+    <div class="max-w-[1320px] w-full mx-auto flex flex-col justify-between gap-4 sm:gap-24 lg:gap-32 my-auto">
+      <!-- Top Row (Above Tilted 3D Chain) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 lg:gap-16">
+        <button type="button" class="stagger-item cap-card matte-card spotlight-card rgb-card rounded-[22px] p-6 sm:p-7 text-left" data-artifact="0">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] text-bone">Python & AI</h2>
+            <span class="font-mono text-[11px] text-muted">01</span>
+          </div>
+          <p class="mt-2.5 text-xs sm:text-sm text-bone/70 leading-relaxed" data-i18n="stack.0">
+            Асинхронные пайплайны, LLM API, SQLite, автоматизация и юнит-тестирование.
+          </p>
+          <div class="cap-tags flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Asyncio</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">LLM APIs</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">SQLite</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Pytest</span>
+          </div>
+        </button>
+
+        <button type="button" class="stagger-item cap-card matte-card spotlight-card rgb-card rounded-[22px] p-6 sm:p-7 text-left" data-artifact="1">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] text-bone">Telegram Bots</h2>
+            <span class="font-mono text-[11px] text-muted">02</span>
+          </div>
+          <p class="mt-2.5 text-xs sm:text-sm text-bone/70 leading-relaxed" data-i18n="stack.1">
+            pyTelegramBotAPI, stateful-архитектуры, режимы администратора и генерация медиа.
+          </p>
+          <div class="cap-tags flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">pyTelegramBotAPI</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">FSM</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Pollinations AI</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Architect Mode</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Bottom Row (Below Tilted 3D Chain) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 lg:gap-16">
+        <button type="button" class="stagger-item cap-card matte-card spotlight-card rgb-card rounded-[22px] p-6 sm:p-7 text-left" data-artifact="2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] text-bone">Web & Shaders</h2>
+            <span class="font-mono text-[11px] text-muted">03</span>
+          </div>
+          <p class="mt-2.5 text-xs sm:text-sm text-bone/70 leading-relaxed" data-i18n="stack.2">
+            HTML5 Canvas, WebGL и Three.js, процедурная графика и адаптивный UI.
+          </p>
+          <div class="cap-tags flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">HTML5 Canvas</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Three.js</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">WebGL</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Shaders</span>
+          </div>
+        </button>
+
+        <button type="button" class="stagger-item cap-card matte-card spotlight-card rgb-card rounded-[22px] p-6 sm:p-7 text-left" data-artifact="3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] text-bone">Systems & Hardware</h2>
+            <span class="font-mono text-[11px] text-muted">04</span>
+          </div>
+          <p class="mt-2.5 text-xs sm:text-sm text-bone/70 leading-relaxed" data-i18n="stack.3">
+            Инструменты Linux и Windows, 3D-моделирование, прототипирование электроники и Git.
+          </p>
+          <div class="cap-tags flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Linux</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">3D Modeling</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Electronics</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">Git</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SECTION 3: ПРОЕКТЫ / PROJECTS
+       ===================================================================== -->
+  <section id="scene-2" class="scene flex flex-col justify-center pt-20 pb-8 sm:pb-12 px-2 sm:px-10">
+    <!-- Horizontal Showcase Track -->
+    <div id="works-viewport" class="w-full py-4 sm:py-5">
+      <div id="works-track" class="inline-flex items-stretch gap-4 sm:gap-7 px-4 sm:px-12 min-h-[320px] sm:min-h-[395px]">
+        <!-- 7 real projects pre-populated immediately + live GitHub sync -->
+      </div>
+    </div>
+
+    <!-- Track Scroll Arrows -->
+    <div class="max-w-[1440px] w-full mx-auto flex items-center justify-between px-4 sm:px-12 mt-2">
+      <span id="works-count" class="font-mono text-xs text-muted tracking-wide"></span>
+      <div class="flex items-center gap-2.5">
+        <button id="track-prev" type="button" class="magnetic matte-card w-10 h-10 sm:w-11 sm:h-11 rounded-full text-bone flex items-center justify-center text-base" aria-label="Scroll projects left">←</button>
+        <button id="track-next" type="button" class="magnetic matte-card w-10 h-10 sm:w-11 sm:h-11 rounded-full text-bone flex items-center justify-center text-base" aria-label="Scroll projects right">→</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       SECTION 4: КОНТАКТЫ / CONTACT
+       Left side: Suspended 3D Interactive Metallic Dworddexx Badge
+       Right side: Tactile Rounded Contact Rows
+       ===================================================================== -->
+  <section id="scene-3" class="scene flex items-center px-4 sm:px-12 lg:px-20 pt-24 pb-10 overflow-y-auto no-scrollbar">
+    <div class="max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 items-center gap-6 sm:gap-8 pointer-events-none my-auto">
+      <!-- Left 6 cols open for Swinging 3D Metallic Badge -->
+      <div class="hidden lg:block lg:col-span-6"></div>
+
+      <!-- Right 6 cols: Tactile Rounded Contact Rows -->
+      <div class="lg:col-span-6 flex flex-col gap-3 sm:gap-3.5 pointer-events-auto">
+        <a href="https://github.com/cry0zer" target="_blank" rel="noopener noreferrer"
+           class="stagger-item magnetic matte-card spotlight-card rounded-full px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 group">
+          <span class="text-xs sm:text-sm font-medium text-muted group-hover:text-bone transition-colors shrink-0">GitHub</span>
+          <span class="font-display font-semibold text-sm sm:text-base text-bone flex items-center gap-2 truncate">
+            <span class="truncate">github.com/cry0zer</span>
+            <span class="text-muted group-hover:text-emeraldAccent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0">↗</span>
+          </span>
+        </a>
+
+        <a href="https://t.me/qqqqqqqiz" target="_blank" rel="noopener noreferrer"
+           class="stagger-item magnetic matte-card spotlight-card rounded-full px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 group">
+          <span class="text-xs sm:text-sm font-medium text-muted group-hover:text-bone transition-colors shrink-0">Telegram</span>
+          <span class="font-display font-semibold text-sm sm:text-base text-bone flex items-center gap-2">
+            @qqqqqqqiz
+            <span class="text-muted group-hover:text-emeraldAccent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0">↗</span>
+          </span>
+        </a>
+
+        <button type="button"
+           class="stagger-item magnetic copy-pill matte-card spotlight-card rounded-full px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 group text-left"
+           data-copy="cry_o_zer" data-original="cry_o_zer">
+          <span class="text-xs sm:text-sm font-medium text-muted group-hover:text-bone transition-colors shrink-0">Discord</span>
+          <span class="copy-value font-mono font-medium text-sm sm:text-base text-bone transition-colors">cry_o_zer</span>
+        </button>
+
+        <div class="stagger-item flex items-center gap-2 sm:gap-2.5">
+          <button type="button"
+             class="magnetic copy-pill matte-card spotlight-card rounded-full px-5 sm:px-6 py-3.5 sm:py-4 flex-1 min-w-0 flex items-center justify-between gap-3 group text-left"
+             data-copy="m.zhukov2021@gmail.com" data-original="m.zhukov2021@gmail.com">
+            <span class="text-xs sm:text-sm font-medium text-muted group-hover:text-bone transition-colors shrink-0">Email</span>
+            <span class="copy-value font-mono font-medium text-xs sm:text-sm text-bone transition-colors truncate">m.zhukov2021@gmail.com</span>
+          </button>
+          <a id="email-launch-btn" href="mailto:m.zhukov2021@gmail.com"
+             class="magnetic matte-card spotlight-card relative z-20 pointer-events-auto w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-full flex items-center justify-center text-bone hover:text-emeraldAccent transition-colors"
+             aria-label="Send Email">
+            ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       PROJECT DETAIL & AURUM AI INTERACTIVE CLI MODAL (z-index 100)
+       ===================================================================== -->
+  <div id="project-modal" class="fixed inset-0 bg-black/75 backdrop-blur-lg flex items-center justify-center p-4">
+    <div class="modal-panel matte-card rgb-card is-featured w-full max-w-2xl rounded-[24px] overflow-hidden max-h-[90vh] flex flex-col">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <h3 id="modal-title" class="font-display font-bold text-xl text-bone truncate"></h3>
+          <span id="modal-badge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emeraldAccent/15 text-emeraldAccent border border-emeraldAccent/25 font-medium shrink-0">Флагман</span>
+        </div>
+        <button id="close-modal-btn" type="button" class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-bone flex items-center justify-center transition-colors shrink-0" aria-label="Close modal">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto space-y-5">
+        <p id="modal-desc" class="text-sm sm:text-base text-bone/80 leading-relaxed"></p>
+
+        <!-- Key Highlights -->
+        <ul id="modal-highlights" class="space-y-2 text-xs sm:text-sm text-bone/70 list-disc list-inside marker:text-emeraldAccent/70"></ul>
+
+        <!-- Tech Stack Pills -->
+        <div id="modal-tags" class="flex flex-wrap gap-2"></div>
+
+        <!-- Aurum AI Authentic Dark Terminal CLI Simulator -->
+        <div id="aurum-cli-box" class="hidden rounded-[16px] border border-white/[0.10] bg-[#06070a] shadow-inner overflow-hidden">
+          <!-- Terminal Window Chrome -->
+          <div class="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.07] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#8A243B]/90"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-white/15"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emeraldAccent/75"></span>
+              <span class="ml-2 font-mono text-[11px] text-muted">aurum@cry0zer: ~</span>
+            </div>
+            <span id="cli-status" class="font-mono text-[11px] text-emeraldAccent tracking-wider">ONLINE</span>
+          </div>
+          <!-- Command Tabs -->
+          <div class="px-4 py-2.5 border-b border-white/[0.06] flex flex-wrap items-center gap-1.5 bg-[#090a0e]">
+            <button type="button" class="cli-tab px-3 py-1 rounded-md font-mono text-xs bg-emeraldAccent/15 text-emeraldAccent border border-emeraldAccent/30 font-medium transition-all" data-cmd="start">/start</button>
+            <button type="button" class="cli-tab px-3 py-1 rounded-md font-mono text-xs bg-white/[0.04] text-muted hover:text-bone border border-transparent transition-all" data-cmd="ask">/ask</button>
+            <button type="button" class="cli-tab px-3 py-1 rounded-md font-mono text-xs bg-white/[0.04] text-muted hover:text-bone border border-transparent transition-all" data-cmd="image">/image</button>
+            <button type="button" class="cli-tab px-3 py-1 rounded-md font-mono text-xs bg-white/[0.04] text-muted hover:text-bone border border-transparent transition-all" data-cmd="architect">/architect</button>
+          </div>
+          <!-- Terminal Output -->
+          <div class="p-4 min-h-[168px] font-mono text-xs sm:text-[13px] leading-relaxed text-bone/90">
+            <pre id="cli-output" class="whitespace-pre-wrap m-0 inline"></pre><span class="terminal-cursor" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <div class="pt-3.5 border-t border-white/[0.08] flex items-center justify-between gap-3">
+          <span id="modal-meta" class="font-mono text-xs text-muted">cry0zer</span>
+          <a id="modal-repo-link" href="https://github.com/cry0zer" target="_blank" rel="noopener noreferrer"
+             class="px-5 py-2.5 rounded-full bg-bone text-void text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center gap-2">
+            <span data-i18n="modal.open_repo">Открыть на GitHub</span>
+            <span>↗</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ===================================================================
+      // 1. i18n DICTIONARY & 7 REAL PROJECTS FOR Dworddexx (cry0zer)
+      // ===================================================================
+      const GH_USER = 'cry0zer';
+      const GH_BASE = 'https://github.com/' + GH_USER;
+
+      const I18N = {
+        ru: {
+          'nav.home': 'Главная',
+          'nav.stack': 'Стек',
+          'nav.projects': 'Проекты',
+          'nav.contact': 'Контакты',
+          'hero.subtitle': 'Создаю сайты, ботов в Telegram, программы, ИИ-системы и множество других задач на заказ',
+          'hero.tag.web': 'Сайты',
+          'hero.tag.tg': 'Боты в ТГ',
+          'hero.tag.apps': 'Программы',
+          'hero.tag.ai': 'ИИ-системы',
+          'hero.tag.custom': 'На заказ',
+          'hero.cta_projects': 'Проекты',
+          'stack.0': 'Асинхронные пайплайны, LLM API, SQLite, автоматизация и юнит-тестирование.',
+          'stack.1': 'pyTelegramBotAPI, stateful-архитектуры, режимы администратора и генерация медиа.',
+          'stack.2': 'HTML5 Canvas, WebGL и Three.js, процедурная графика и адаптивный UI.',
+          'stack.3': 'Инструменты Linux и Windows, 3D-моделирование, прототипирование электроники и Git.',
+          'work.flagship': 'Флагман',
+          'work.open_terminal': 'Открыть терминал',
+          'work.details': 'Подробнее',
+          'work.count': 'проектов',
+          'contact.copied': 'Скопировано',
+          'modal.open_repo': 'Открыть на GitHub'
+        },
+        en: {
+          'nav.home': 'Home',
+          'nav.stack': 'Stack',
+          'nav.projects': 'Projects',
+          'nav.contact': 'Contact',
+          'hero.subtitle': 'Building websites, Telegram bots, desktop apps, AI systems and custom solutions on order',
+          'hero.tag.web': 'Websites',
+          'hero.tag.tg': 'TG Bots',
+          'hero.tag.apps': 'Apps & Tools',
+          'hero.tag.ai': 'AI Systems',
+          'hero.tag.custom': 'Custom Order',
+          'hero.cta_projects': 'Projects',
+          'stack.0': 'Async pipelines, LLM APIs, SQLite, automation and unit testing.',
+          'stack.1': 'pyTelegramBotAPI, stateful architectures, admin modes and media generation.',
+          'stack.2': 'HTML5 Canvas, WebGL and Three.js, procedural graphics and responsive UI.',
+          'stack.3': 'Linux and Windows tooling, 3D modeling, electronics prototyping and Git.',
+          'work.flagship': 'Flagship',
+          'work.open_terminal': 'Open Terminal',
+          'work.details': 'Details',
+          'work.count': 'projects',
+          'contact.copied': 'Copied',
+          'modal.open_repo': 'Open on GitHub'
+        }
+      };
+
+      const PROJECTS = [
+        {
+          id: 'aurum-ai',
+          name: 'Aurum AI',
+          featured: true,
+          isAurum: true,
+          descRu: 'ИИ Telegram-бот нового поколения на Python (pyTelegramBotAPI, Pollinations AI, SQLite) с модульной архитектурой, генерацией медиа и режимом Architect.',
+          descEn: 'Next-generation AI Telegram bot built in Python (pyTelegramBotAPI, Pollinations AI, SQLite) with modular architecture, media synthesis, and Architect mode.',
+          highlightsRu: [
+            'Модульная архитектура обработки текстовых и медиа-запросов',
+            'Генерация изображений и ответов через Pollinations AI',
+            'Локальное хранилище контекста и ролей на SQLite',
+            'Административный режим Architect с диагностикой пайплайна'
+          ],
+          highlightsEn: [
+            'Modular pipeline for text and media requests',
+            'Image synthesis and LLM inference via Pollinations AI',
+            'Persistent context and role storage on SQLite',
+            'Architect admin mode with live pipeline diagnostics'
+          ],
+          tags: ['Python', 'pyTelegramBotAPI', 'Pollinations AI', 'SQLite'],
+          url: GH_BASE
+        },
+        {
+          id: 'automated-voice-translater',
+          name: 'Automated-voice-translater',
+          featured: false,
+          descRu: 'Инструмент автоматического распознавания речи и потокового перевода голоса на Python с минимальной задержкой.',
+          descEn: 'Automated speech recognition and real-time voice translation tool written in Python with minimal latency.',
+          highlightsRu: [
+            'Потоковый захват аудио и распознавание речи на лету',
+            'Быстрый перевод и синтез озвучки в реальном времени'
+          ],
+          highlightsEn: [
+            'Streaming audio capture and live speech recognition',
+            'Low-latency translation and instant speech synthesis'
+          ],
+          tags: ['Python', 'Speech Recognition', 'TTS', 'Audio'],
+          url: GH_BASE + '/Automated-voice-translater'
+        },
+        {
+          id: 'image-obg-detector',
+          name: 'Image-obg-detector',
+          featured: false,
+          descRu: 'Детектор объектов на изображениях на базе компьютерного зрения с выделением рамок и классификацией в реальном времени.',
+          descEn: 'Computer vision object detector for images with bounding-box extraction and real-time classification.',
+          highlightsRu: [
+            'Выделение ограничивающих рамок и подсчёт уверенности модели',
+            'Оптимизированный пайплайн обработки кадров'
+          ],
+          highlightsEn: [
+            'Bounding-box detection with confidence scoring',
+            'Optimized frame preprocessing pipeline'
+          ],
+          tags: ['Python', 'OpenCV', 'Computer Vision', 'ML'],
+          url: GH_BASE + '/Image-obg-detector'
+        },
+        {
+          id: 'voise-game',
+          name: 'Voise-Game',
+          featured: false,
+          descRu: 'Экспериментальная игра с голосовым управлением, преобразующая громкость и команды с микрофона в игровую физику.',
+          descEn: 'Experimental voice-controlled game translating microphone volume and spoken commands directly into game physics.',
+          highlightsRu: [
+            'Анализ амплитуды и частоты сигнала микрофона в реальном времени',
+            'Прямое управление движением и физическими импульсами голосом'
+          ],
+          highlightsEn: [
+            'Real-time microphone amplitude and pitch analysis',
+            'Direct voice-driven movement and physics impulses'
+          ],
+          tags: ['Python', 'Audio DSP', 'Game Dev'],
+          url: GH_BASE + '/Voise-Game'
+        },
+        {
+          id: 'site-game-gravitation-zero',
+          name: 'Site-game-Gravitation-Zero-',
+          featured: false,
+          descRu: 'Браузерная аркада с физикой невесомости, импульсным управлением и процедурной графикой на HTML5 Canvas.',
+          descEn: 'Browser arcade game featuring zero-gravity physics, thruster impulse controls, and procedural HTML5 Canvas graphics.',
+          highlightsRu: [
+            'Честная инерционная модель движения в невесомости',
+            'Процедурный рендеринг без внешних спрайтов'
+          ],
+          highlightsEn: [
+            'True inertial zero-gravity movement model',
+            'Procedural Canvas rendering with zero external sprites'
+          ],
+          tags: ['JavaScript', 'HTML5 Canvas', 'Physics'],
+          url: GH_BASE + '/Site-game-Gravitation-Zero-'
+        },
+        {
+          id: 'site-game-neon-arena',
+          name: 'Site-game-Neon-Arena',
+          featured: false,
+          descRu: 'Динамичный браузерный арена-шутер с волнами врагов, частицами и отзывчивым управлением на чистом JS.',
+          descEn: 'Fast-paced browser arena shooter with enemy waves, particle bursts, and responsive vanilla JavaScript controls.',
+          highlightsRu: [
+            'Система волн противников и динамические частицы',
+            'Отзывчивый игровой цикл на 60 FPS в браузере'
+          ],
+          highlightsEn: [
+            'Escalating enemy waves and particle systems',
+            'Responsive 60 FPS browser game loop'
+          ],
+          tags: ['JavaScript', 'HTML5 Canvas', 'Arcade'],
+          url: GH_BASE + '/Site-game-Neon-Arena'
+        },
+        {
+          id: 'web-shaders-visuals',
+          name: 'Web Shaders & Visuals',
+          featured: false,
+          descRu: 'Коллекция процедурных шейдеров, интерактивных обоев и экспериментальной веб-графики на WebGL и Canvas.',
+          descEn: 'Collection of procedural shaders, interactive wallpapers, and experimental web graphics built with WebGL and Canvas.',
+          highlightsRu: [
+            'Оптические halftone-матрицы и гармонические волны',
+            'Интерактивные 3D-сцены на Three.js и WebGL'
+          ],
+          highlightsEn: [
+            'Optical halftone matrices and harmonic waves',
+            'Interactive Three.js and WebGL scenes'
+          ],
+          tags: ['Three.js', 'Canvas', 'Shaders', 'WebGL'],
+          url: GH_BASE
+        }
+      ];
+
+      // ===================================================================
+      // 2. CORE STATE & GLOBAL POINTER TRACKING
+      // ===================================================================
+      let currentLang = 'ru';
+      let currentScene = 0;
+      const TOTAL_SCENES = 4;
+      let isTransitioning = false;
+      let modalOpen = false;
+      let activeProject = null;
+
+      let chainRippleProgress = -1;
+      let chainRippleDir = 1;
+      let hoveredArtifact = -1;
+      let selectedArtifact = -1;
+      let sphereBurst = 0;
+      let badgeSpinImpulse = 0;
+
+      const clickRipples = [];
+      const pointer = { x: 0, y: 0, tx: 0, ty: 0, nx: 0.5, ny: 0.5, vx: 0, vy: 0 };
+
+      window.addEventListener('pointermove', (e) => {
+        const nx = e.clientX / Math.max(1, window.innerWidth);
+        const ny = e.clientY / Math.max(1, window.innerHeight);
+        pointer.vx = (nx - pointer.nx) * 34;
+        pointer.vy = (ny - pointer.ny) * 34;
+        pointer.nx = nx;
+        pointer.ny = ny;
+        pointer.tx = nx * 2 - 1;
+        pointer.ty = -(ny * 2 - 1);
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        clickRipples.push({
+          x: e.clientX,
+          y: e.clientY,
+          radius: 8,
+          alpha: 0.95
+        });
+        if (clickRipples.length > 8) clickRipples.shift();
+
+        if (!modalOpen && !e.target.closest('button, a, .matte-card')) {
+          if (currentScene === 0) sphereBurst = 1.0;
+          else if (currentScene === 3) badgeSpinImpulse = 0.36;
+        }
+      }, { passive: true });
+
+      // ===================================================================
+      // 3. REGISTER ALL UI EVENT LISTENERS BEFORE THREE.JS
+      // ===================================================================
+      const navBtns = document.querySelectorAll('.nav-btn');
+      const navIndicator = document.getElementById('nav-indicator');
+      const worksViewport = document.getElementById('works-viewport');
+      const projectModal = document.getElementById('project-modal');
+      const cliOutput = document.getElementById('cli-output');
+      const cliStatus = document.getElementById('cli-status');
+      let cliTimer = null;
+
+      function updateNavIndicator() {
+        const activeBtn = navBtns[currentScene];
+        if (!activeBtn || !navIndicator) return;
+        navIndicator.style.width = activeBtn.offsetWidth + 'px';
+        navIndicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+      }
+
+      function triggerChainRipple(dir) {
+        chainRippleDir = dir || 1;
+        chainRippleProgress = 0;
+      }
+
+      function goToScene(index) {
+        if (modalOpen) return;
+        const target = Math.max(0, Math.min(TOTAL_SCENES - 1, index));
+        if (target === currentScene || isTransitioning) return;
+
+        isTransitioning = true;
+        triggerChainRipple(target > currentScene ? 1 : -1);
+        currentScene = target;
+
+        document.querySelectorAll('.scene').forEach((sec, idx) => {
+          sec.classList.remove('is-active', 'is-above');
+          if (idx === currentScene) sec.classList.add('is-active');
+          else if (idx < currentScene) sec.classList.add('is-above');
+        });
+
+        navBtns.forEach((btn, idx) => {
+          btn.className = idx === currentScene
+            ? 'nav-btn relative z-10 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-[13px] font-medium text-bone transition-colors whitespace-nowrap'
+            : 'nav-btn relative z-10 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-[13px] font-medium text-muted hover:text-bone transition-colors whitespace-nowrap';
+        });
+
+        updateNavIndicator();
+        setTimeout(() => { isTransitioning = false; }, 500);
+      }
+
+      document.getElementById('brand-home-btn').addEventListener('click', () => goToScene(0));
+      document.getElementById('hero-projects-btn').addEventListener('click', () => goToScene(2));
+      document.getElementById('hero-aurum-btn').addEventListener('click', () => openProjectModal('aurum-ai'));
+      navBtns.forEach((btn) => {
+        btn.addEventListener('click', () => goToScene(Number(btn.getAttribute('data-scene'))));
+      });
+
+      function applyLanguage(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (I18N[lang][key]) el.textContent = I18N[lang][key];
+        });
+
+        const btnRu = document.getElementById('lang-ru');
+        const btnEn = document.getElementById('lang-en');
+        if (lang === 'ru') {
+          btnRu.className = 'px-2 sm:px-2.5 py-1 rounded-full bg-bone text-void font-semibold transition-all';
+          btnEn.className = 'px-2 sm:px-2.5 py-1 rounded-full text-muted hover:text-bone font-medium transition-all';
+        } else {
+          btnEn.className = 'px-2 sm:px-2.5 py-1 rounded-full bg-bone text-void font-semibold transition-all';
+          btnRu.className = 'px-2 sm:px-2.5 py-1 rounded-full text-muted hover:text-bone font-medium transition-all';
+        }
+
+        renderWorksTrack();
+        if (modalOpen && activeProject) populateModal(activeProject);
+        requestAnimationFrame(updateNavIndicator);
+      }
+
+      document.getElementById('lang-ru').addEventListener('click', () => applyLanguage('ru'));
+      document.getElementById('lang-en').addEventListener('click', () => applyLanguage('en'));
+
+      const capCards = document.querySelectorAll('.cap-card');
+      capCards.forEach((card) => {
+        const idx = Number(card.getAttribute('data-artifact'));
+        card.addEventListener('mouseenter', () => { hoveredArtifact = idx; });
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          const rx = (e.clientX - rect.left) / rect.width;
+          const ry = (e.clientY - rect.top) / rect.height;
+          card.style.setProperty('--mx', (rx * 100).toFixed(1) + '%');
+          card.style.setProperty('--my', (ry * 100).toFixed(1) + '%');
+          const tiltX = (0.5 - ry) * 6;
+          const tiltY = (rx - 0.5) * 6;
+          card.style.transform = `perspective(700px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) translateY(-2px)`;
+        });
+        card.addEventListener('mouseleave', () => {
+          hoveredArtifact = -1;
+          card.style.transform = '';
+        });
+        card.addEventListener('click', () => {
+          selectedArtifact = (selectedArtifact === idx) ? -1 : idx;
+          capCards.forEach((c, i) => c.classList.toggle('is-selected', i === selectedArtifact));
+          triggerChainRipple(idx % 2 === 0 ? 1 : -1);
+        });
+      });
+
+      document.querySelectorAll('.spotlight-card:not(.cap-card)').forEach((el) => {
+        el.addEventListener('mousemove', (e) => {
+          const rect = el.getBoundingClientRect();
+          el.style.setProperty('--mx', (((e.clientX - rect.left) / rect.width) * 100).toFixed(1) + '%');
+          el.style.setProperty('--my', (((e.clientY - rect.top) / rect.height) * 100).toFixed(1) + '%');
+        });
+      });
+
+      document.getElementById('track-prev').addEventListener('click', () => {
+        worksViewport.scrollBy({ left: -370, behavior: 'smooth' });
+        triggerChainRipple(-1);
+      });
+      document.getElementById('track-next').addEventListener('click', () => {
+        worksViewport.scrollBy({ left: 370, behavior: 'smooth' });
+        triggerChainRipple(1);
+      });
+
+      let isDraggingTrack = false, dragStartX = 0, dragScrollLeft = 0;
+      worksViewport.addEventListener('mousedown', (e) => {
+        if (e.target.closest('a, button')) return;
+        isDraggingTrack = true;
+        worksViewport.classList.add('is-dragging');
+        dragStartX = e.pageX - worksViewport.offsetLeft;
+        dragScrollLeft = worksViewport.scrollLeft;
+      });
+      window.addEventListener('mouseup', () => {
+        isDraggingTrack = false;
+        worksViewport.classList.remove('is-dragging');
+      });
+      worksViewport.addEventListener('mousemove', (e) => {
+        if (!isDraggingTrack) return;
+        worksViewport.scrollLeft = dragScrollLeft - (e.pageX - worksViewport.offsetLeft - dragStartX) * 1.3;
+      });
+
+      let wheelCooldown = 0;
+      window.addEventListener('wheel', (e) => {
+        if (modalOpen) return;
+        const now = performance.now();
+
+        if (currentScene === 2 && worksViewport.contains(e.target)) {
+          const maxScroll = worksViewport.scrollWidth - worksViewport.clientWidth;
+          if (maxScroll > 10) {
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+            const atStart = worksViewport.scrollLeft <= 2;
+            const atEnd = worksViewport.scrollLeft >= maxScroll - 2;
+            if ((e.deltaY > 0 && !atEnd) || (e.deltaY < 0 && !atStart)) {
+              worksViewport.scrollLeft += e.deltaY * 1.15;
+              return;
+            }
+          }
+        }
+
+        if (now - wheelCooldown < 560 || Math.abs(e.deltaY) < 16) return;
+        wheelCooldown = now;
+        if (e.deltaY > 0) goToScene(currentScene + 1);
+        else goToScene(currentScene - 1);
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalOpen) {
+          closeProjectModal();
+          return;
+        }
+        if (modalOpen) return;
+        if (e.key === 'ArrowDown' || e.key === 'PageDown') goToScene(currentScene + 1);
+        else if (e.key === 'ArrowUp' || e.key === 'PageUp') goToScene(currentScene - 1);
+        else if (e.key === 'ArrowRight') {
+          if (currentScene === 2) {
+            worksViewport.scrollBy({ left: 370, behavior: 'smooth' });
+            triggerChainRipple(1);
+          } else {
+            goToScene(currentScene + 1);
+          }
+        } else if (e.key === 'ArrowLeft') {
+          if (currentScene === 2) {
+            worksViewport.scrollBy({ left: -370, behavior: 'smooth' });
+            triggerChainRipple(-1);
+          } else {
+            goToScene(currentScene - 1);
+          }
+        }
+      });
+
+      let touchStartY = 0, touchStartX = 0;
+      window.addEventListener('touchstart', (e) => {
+        touchStartY = e.touches[0].clientY;
+        touchStartX = e.touches[0].clientX;
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (modalOpen) return;
+        const dy = touchStartY - e.changedTouches[0].clientY;
+        const dx = touchStartX - e.changedTouches[0].clientX;
+        if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          if (dy > 0) goToScene(currentScene + 1);
+          else goToScene(currentScene - 1);
+        }
+      }, { passive: true });
+
+      document.querySelectorAll('.magnetic').forEach((el) => {
+        el.addEventListener('mousemove', (e) => {
+          const rect = el.getBoundingClientRect();
+          const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.13;
+          const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.16;
+          el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        });
+        el.addEventListener('mouseleave', () => {
+          el.style.transform = 'translate3d(0, 0, 0)';
+        });
+      });
+
+      function copyTextSafe(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (err) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+        }
+      }
+
+      function scrambleText(el, finalText, onDone) {
+        const chars = '0123456789ABCDEF';
+        let frame = 0;
+        const total = 12;
+        const timer = setInterval(() => {
+          let out = '';
+          for (let i = 0; i < finalText.length; i++) {
+            if (i < (frame / total) * finalText.length) out += finalText[i];
+            else out += chars[Math.floor(Math.random() * chars.length)];
+          }
+          el.textContent = out;
+          frame++;
+          if (frame > total) {
+            clearInterval(timer);
+            el.textContent = finalText;
+            if (onDone) onDone();
+          }
+        }, 28);
+      }
+
+      document.querySelectorAll('.copy-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-copy');
+          const orig = btn.getAttribute('data-original');
+          copyTextSafe(val);
+
+          btn.classList.remove('copied-flash');
+          void btn.offsetWidth;
+          btn.classList.add('copied-flash');
+
+          const valEl = btn.querySelector('.copy-value');
+          if (valEl) {
+            valEl.style.color = '#34D399';
+            scrambleText(valEl, I18N[currentLang]['contact.copied'], () => {
+              setTimeout(() => {
+                valEl.textContent = orig;
+                valEl.style.color = '';
+              }, 1250);
+            });
+          }
+        });
+      });
+
+      // ===================================================================
+      // 4. PROJECT MODAL & AURUM AI LIVE CLI SIMULATOR
+      // ===================================================================
+      const AURUM_TRACES = {
+        start: [
+          'AURUM AI CORE v2.4',
+          'BOT: @aurumaiibot',
+          'STACK: Python · pyTelegramBotAPI · Pollinations AI · SQLite',
+          'LATENCY: 12ms | STATUS: READY'
+        ],
+        ask: [
+          '> /ask explain event-driven architecture',
+          'ROUTER -> Pollinations LLM (stream=true)',
+          'TOKENS: 48 | LATENCY: 176ms',
+          'OUTPUT: Decoupled producers emit state events consumed asynchronously by independent handlers.'
+        ],
+        image: [
+          '> /image macro silver sand wave dark monochrome',
+          'PIPELINE -> Pollinations Image Synthesis',
+          'RESOLUTION: 1024x1024 | LATENCY: 1.42s',
+          'DELIVERED: Telegram media payload verified'
+        ],
+        architect: [
+          '> /architect diagnostics',
+          'AUTH: VERIFIED (Dworddexx)',
+          'MODULES: text, image, memory, moderation',
+          'SQLITE WAL: HEALTHY | UPTIME: 99.94%'
+        ]
+      };
+
+      function runCliCommand(cmd) {
+        const lines = AURUM_TRACES[cmd] || AURUM_TRACES.start;
+        if (cliTimer) clearInterval(cliTimer);
+        cliOutput.textContent = '';
+        cliStatus.textContent = 'RUNNING';
+        cliStatus.className = 'font-mono text-[11px] text-amber-300 tracking-wider';
+
+        let lineIdx = 0;
+        cliTimer = setInterval(() => {
+          if (lineIdx < lines.length) {
+            cliOutput.textContent += (lineIdx === 0 ? '' : '\n') + lines[lineIdx];
+            lineIdx++;
+          } else {
+            clearInterval(cliTimer);
+            cliStatus.textContent = 'ONLINE';
+            cliStatus.className = 'font-mono text-[11px] text-emeraldAccent tracking-wider';
+          }
+        }, 90);
+      }
+
+      function setActiveCliTab(cmd) {
+        document.querySelectorAll('.cli-tab').forEach((btn) => {
+          const active = btn.getAttribute('data-cmd') === cmd;
+          btn.className = active
+            ? 'cli-tab px-3 py-1 rounded-md font-mono text-xs bg-emeraldAccent/15 text-emeraldAccent border border-emeraldAccent/30 font-medium transition-all'
+            : 'cli-tab px-3 py-1 rounded-md font-mono text-xs bg-white/[0.04] text-muted hover:text-bone border border-transparent transition-all';
+        });
+      }
+
+      function populateModal(project) {
+        activeProject = project;
+        document.getElementById('modal-title').textContent = project.name;
+        document.getElementById('modal-desc').textContent = currentLang === 'ru' ? project.descRu : project.descEn;
+
+        const badge = document.getElementById('modal-badge');
+        if (project.featured) {
+          badge.textContent = I18N[currentLang]['work.flagship'];
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+
+        const highlights = currentLang === 'ru' ? project.highlightsRu : project.highlightsEn;
+        const hlEl = document.getElementById('modal-highlights');
+        if (highlights && highlights.length) {
+          hlEl.innerHTML = highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('');
+          hlEl.classList.remove('hidden');
+        } else {
+          hlEl.classList.add('hidden');
+        }
+
+        const tagsEl = document.getElementById('modal-tags');
+        tagsEl.innerHTML = project.tags.map((tag) =>
+          `<span class="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.06] text-bone/90 border border-white/[0.08]">${escapeHtml(tag)}</span>`
+        ).join('');
+
+        document.getElementById('modal-repo-link').href = project.url;
+
+        const cliBox = document.getElementById('aurum-cli-box');
+        if (project.isAurum) {
+          cliBox.classList.remove('hidden');
+          setActiveCliTab('start');
+          runCliCommand('start');
+        } else {
+          cliBox.classList.add('hidden');
+          if (cliTimer) clearInterval(cliTimer);
+        }
+      }
+
+      function openProjectModal(projectId) {
+        const project = PROJECTS.find((p) => p.id === projectId);
+        if (!project) return;
+        modalOpen = true;
+        populateModal(project);
+        projectModal.classList.add('is-open');
+      }
+
+      function closeProjectModal() {
+        modalOpen = false;
+        projectModal.classList.remove('is-open');
+        if (cliTimer) clearInterval(cliTimer);
+      }
+
+      document.getElementById('close-modal-btn').addEventListener('click', closeProjectModal);
+      projectModal.addEventListener('click', (e) => {
+        if (e.target === projectModal) closeProjectModal();
+      });
+      document.querySelectorAll('.cli-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cmd = btn.getAttribute('data-cmd');
+          setActiveCliTab(cmd);
+          runCliCommand(cmd);
+        });
+      });
+
+      // ===================================================================
+      // 5. RENDER PROJECTS TRACK & SILENT GITHUB MERGE (FILTER /^M\d+L\d+/i)
+      // ===================================================================
+      function escapeHtml(str) {
+        return String(str || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function renderWorksTrack() {
+        const track = document.getElementById('works-track');
+        const countEl = document.getElementById('works-count');
+        if (countEl) countEl.textContent = `${PROJECTS.length} ${I18N[currentLang]['work.count']}`;
+
+        track.innerHTML = PROJECTS.map((p, idx) => {
+          const desc = currentLang === 'ru' ? p.descRu : p.descEn;
+          const offsetClass = idx % 2 === 1 ? 'sm:mt-6' : 'sm:mb-6';
+          const badgeHtml = p.featured
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emeraldAccent/15 text-emeraldAccent border border-emeraldAccent/25 font-medium shrink-0">${I18N[currentLang]['work.flagship']}</span>`
+            : '';
+          const tagsHtml = p.tags.slice(0, 3).map((t) =>
+            `<span class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/[0.06] text-bone/85 border border-white/[0.08]">${escapeHtml(t)}</span>`
+          ).join('');
+
+          const footerActions = p.isAurum
+            ? `
+              <button type="button" class="open-terminal-btn px-3.5 py-1.5 rounded-full bg-bone text-void text-xs font-semibold hover:bg-white transition-colors" data-project-id="${escapeHtml(p.id)}">
+                ${I18N[currentLang]['work.open_terminal']}
+              </button>
+              <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer"
+                 class="repo-direct-link text-xs font-mono text-muted hover:text-bone transition-colors inline-flex items-center gap-1">
+                <span>GitHub</span>
+                <span>↗</span>
+              </a>
+            `
+            : `
+              <span class="text-xs font-semibold text-bone">${I18N[currentLang]['work.details']}</span>
+              <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer"
+                 class="repo-direct-link text-xs font-mono text-muted hover:text-bone transition-colors inline-flex items-center gap-1">
+                <span>GitHub</span>
+                <span>↗</span>
+              </a>
+            `;
+
+          return `
+            <article class="project-card ${offsetClass} matte-card spotlight-card rgb-card ${p.featured ? 'is-featured' : ''} w-[305px] sm:w-[355px] shrink-0 rounded-[22px] p-6 flex flex-col justify-between gap-5 cursor-pointer" data-project-id="${escapeHtml(p.id)}">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <h3 class="font-display text-xl sm:text-2xl font-bold tracking-[-0.03em] text-bone break-words">${escapeHtml(p.name)}</h3>
+                  ${badgeHtml}
+                </div>
+                <p class="mt-3 text-xs sm:text-sm text-bone/75 leading-relaxed line-clamp-3">${escapeHtml(desc)}</p>
+              </div>
+              <div class="space-y-4">
+                <div class="flex flex-wrap gap-1.5">${tagsHtml}</div>
+                <div class="flex items-center justify-between pt-3.5 border-t border-white/[0.08]">
+                  ${footerActions}
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        track.querySelectorAll('.project-card').forEach((card) => {
+          card.addEventListener('mousemove', (e) => {
+            const rect = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (((e.clientX - rect.left) / rect.width) * 100).toFixed(1) + '%');
+            card.style.setProperty('--my', (((e.clientY - rect.top) / rect.height) * 100).toFixed(1) + '%');
+          });
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('.repo-direct-link')) return;
+            triggerChainRipple(1);
+            openProjectModal(card.getAttribute('data-project-id'));
+          });
+        });
+      }
+
+      async function syncGitHubRepos() {
+        const excludeRegex = /^m\d+l\d+/i;
+        const endpoint = 'https://api.github.com/users/' + GH_USER + '/repos?sort=updated&per_page=30';
+
+        try {
+          const res = await fetch(endpoint, { headers: { Accept: 'application/vnd.github+json' } });
+          if (!res.ok) return;
+          const repos = await res.json();
+          if (!Array.isArray(repos)) return;
+
+          let updated = false;
+          repos.forEach((r) => {
+            if (!r || !r.name || excludeRegex.test(r.name)) return;
+            const existing = PROJECTS.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
+            if (existing) {
+              if (r.html_url) existing.url = r.html_url;
+            } else if (!/aurum/i.test(r.name)) {
+              PROJECTS.push({
+                id: 'gh-' + r.id,
+                name: r.name,
+                featured: false,
+                descRu: r.description || 'Публичный репозиторий на GitHub.',
+                descEn: r.description || 'Public GitHub repository.',
+                highlightsRu: [],
+                highlightsEn: [],
+                tags: r.language ? [r.language, 'GitHub'] : ['GitHub'],
+                url: r.html_url
+              });
+              updated = true;
+            } else {
+              const aurum = PROJECTS.find((p) => p.isAurum);
+              if (aurum && r.html_url) aurum.url = r.html_url;
+            }
+          });
+
+          if (updated) renderWorksTrack();
+        } catch (err) {
+          // Keep pre-populated projects silently on offline or rate-limit
+        }
+      }
+
+      // ===================================================================
+      // 6. HERO STAGGERED LETTER SPRING REVEAL
+      // ===================================================================
+      function buildHeroWordmark() {
+        const el = document.getElementById('hero-wordmark');
+        if (!el) return;
+        const word = 'Dworddexx';
+        el.innerHTML = '';
+        for (let i = 0; i < word.length; i++) {
+          const span = document.createElement('span');
+          span.className = 'hero-char';
+          span.textContent = word[i];
+          span.style.transitionDelay = (i * 38) + 'ms';
+          el.appendChild(span);
+        }
+        requestAnimationFrame(() => {
+          el.querySelectorAll('.hero-char').forEach((ch) => ch.classList.add('is-in'));
+        });
+      }
+
+      // ===================================================================
+      // 7. LAYER 0: VOLUMETRIC SILVER SAND WAVE (NO COLORED DOTS)
+      // ===================================================================
+      const pCanvas = document.getElementById('phosphor-canvas');
+      const pCtx = pCanvas.getContext('2d', { alpha: false });
+      let pw = 0, ph = 0, pdpr = 1, pTime = 0;
+
+      // Subtle floating silver micro-dust particles
+      const bokehParticles = [];
+      for (let i = 0; i < 42; i++) {
+        const shade = 165 + Math.floor(Math.random() * 85);
+        bokehParticles.push({
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.5) * 0.00022,
+          vy: (Math.random() - 0.5) * 0.00018,
+          depth: 0.4 + Math.random() * 1.4,
+          size: 0.6 + Math.random() * 1.3,
+          phase: Math.random() * Math.PI * 2,
+          r: shade, g: shade + 3, b: Math.min(255, shade + 10)
+        });
+      }
+
+      const PHOSPHOR_PROFILES = [
+        { intensity: 0.92, contrast: 1.45, speed: 0.44 },
+        { intensity: 0.80, contrast: 1.52, speed: 0.36 },
+        { intensity: 1.00, contrast: 1.40, speed: 0.50 },
+        { intensity: 0.84, contrast: 1.48, speed: 0.38 }
+      ];
+      const curProfile = { intensity: 0.92, contrast: 1.45, speed: 0.44 };
+
+      function resizePhosphor() {
+        pdpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        pw = window.innerWidth;
+        ph = window.innerHeight;
+        pCanvas.width = Math.floor(pw * pdpr);
+        pCanvas.height = Math.floor(ph * pdpr);
+        pCtx.setTransform(pdpr, 0, 0, pdpr, 0, 0);
+      }
+
+      function renderPhosphor() {
+        const tgt = PHOSPHOR_PROFILES[currentScene];
+        curProfile.intensity += (tgt.intensity - curProfile.intensity) * 0.08;
+        curProfile.contrast += (tgt.contrast - curProfile.contrast) * 0.08;
+        curProfile.speed += (tgt.speed - curProfile.speed) * 0.08;
+
+        // Deep obsidian void base
+        pCtx.fillStyle = '#040406';
+        pCtx.fillRect(0, 0, pw, ph);
+
+        // Soft volumetric silver studio glow behind the dune crests
+        const shift = Math.sin(pTime * 0.28) * pw * 0.1;
+        const grad = pCtx.createLinearGradient(shift, 0, pw + shift, ph);
+        grad.addColorStop(0.0, 'rgba(180, 188, 202, 0.03)');
+        grad.addColorStop(0.42, 'rgba(215, 222, 232, 0.065)');
+        grad.addColorStop(0.68, 'rgba(140, 148, 162, 0.04)');
+        grad.addColorStop(1.0, 'rgba(20, 22, 28, 0.08)');
+        pCtx.fillStyle = grad;
+        pCtx.fillRect(0, 0, pw, ph);
+
+        // Dense volumetric silver sand dune grid
+        const spacing = pw < 640 ? 11 : 9;
+        const cols = Math.ceil(pw / spacing) + 3;
+        const rows = Math.ceil(ph / spacing) + 3;
+        const mx = pointer.nx * pw;
+        const my = pointer.ny * ph;
+
+        for (let r = 0; r < rows; r++) {
+          const y0 = r * spacing - spacing;
+          const ny = r / rows;
+          const rowShift = (r % 2) * (spacing * 0.5);
+
+          for (let c = 0; c < cols; c++) {
+            const x0 = c * spacing + rowShift - spacing;
+            const nx = c / cols;
+
+            // Deterministic per-grain hash for organic sand texture & shimmer
+            const hash = Math.sin(c * 127.1 + r * 311.7) * 43758.5453;
+            const grain = hash - Math.floor(hash);
+            const hash2 = Math.sin(c * 269.5 + r * 183.3) * 24634.6345;
+            const grain2 = hash2 - Math.floor(hash2);
+
+            // Diagonal undulating dune ridge matching the reference composition
+            const diag = (nx * 0.85 + ny * 0.52) - 0.68;
+            const foldA = Math.sin(nx * 5.0 - ny * 2.6 + pTime * 0.52) * 0.24;
+            const foldB = Math.cos(ny * 4.2 + nx * 2.4 - pTime * 0.40) * 0.20;
+            const ripple = Math.sin(nx * 11.5 - ny * 6.5 + pTime * 0.72) * 0.12;
+            const ribbon = 1.0 - Math.min(1.0, Math.pow(Math.abs(diag + foldA * 0.45) * 1.42, 1.55));
+
+            // Deep dark shadows in bottom-left and top-right corners for volume
+            const cornerBL = Math.max(0, 1.0 - (nx * 1.32 + (1.0 - ny) * 1.22));
+            const cornerTR = Math.max(0, 1.0 - ((1.0 - nx) * 1.32 + ny * 1.22));
+            const mask = Math.max(0, ribbon - cornerBL * 0.88 - cornerTR * 0.76);
+
+            // Soft cursor light & gentle depression/lift
+            const dx = x0 - mx;
+            const dy = y0 - my;
+            const distSq = dx * dx + dy * dy;
+            const influence = Math.exp(-distSq / (pw < 640 ? 28000 : 72000));
+
+            // Height & lighting slope (fake specular highlight on dune crests)
+            const h = mask * (0.62 + 0.38 * (foldA + foldB + ripple + 0.5));
+            const slope = Math.cos(nx * 5.0 - ny * 2.6 + pTime * 0.52) * 0.5 + 0.5;
+            const band = Math.pow(Math.max(0, h + influence * 0.24), curProfile.contrast) * curProfile.intensity;
+            if (band < 0.035) continue;
+
+            // Organic sand displacement (jitter + wave warp + slight cursor drift)
+            const jitterX = (grain - 0.5) * 3.4;
+            const jitterY = (grain2 - 0.5) * 3.4;
+            const warpX = x0 + jitterX + Math.sin(ny * 4.4 + pTime * 0.38) * 5.5 - dx * influence * 0.035;
+            const warpY = y0 + jitterY + Math.cos(nx * 4.0 + pTime * 0.32) * 6.5 - dy * influence * 0.035 + foldA * 22.0;
+
+            // Subtle metallic sparkle on the sunlit ridges
+            const sparkle = (grain > 0.92 && band > 0.42) ? (Math.sin(pTime * 2.8 + grain * 50) * 0.5 + 0.5) * 0.45 : 0;
+
+            // Silver monochrome shading: deep charcoal valleys -> bright brushed silver crests
+            const lum = Math.min(250, Math.floor(95 + band * 125 + slope * 38 + sparkle * 90));
+            const rad = (0.75 + Math.min(band, 1.15) * 1.15) * (0.78 + grain * 0.45);
+            const alpha = Math.min(0.88, band * 0.78 + influence * 0.16 + sparkle);
+
+            pCtx.fillStyle = `rgba(${lum}, ${Math.min(255, lum + 2)}, ${Math.min(255, lum + 8)}, ${alpha})`;
+            pCtx.beginPath();
+            pCtx.arc(warpX, warpY, rad, 0, Math.PI * 2);
+            pCtx.fill();
+          }
+        }
+
+        // Drifting volumetric silver sand dust particles
+        for (let i = 0; i < bokehParticles.length; i++) {
+          const p = bokehParticles[i];
+          p.x = (p.x + p.vx + 1) % 1;
+          p.y = (p.y + p.vy + 1) % 1;
+          const px = p.x * pw - pointer.x * 18 * p.depth;
+          const py = p.y * ph + pointer.y * 18 * p.depth;
+          const pulse = 0.28 + 0.72 * Math.sin(pTime * 1.3 + p.phase);
+
+          pCtx.fillStyle = `rgba(${p.r}, ${p.g}, ${p.b}, ${0.22 * pulse})`;
+          pCtx.beginPath();
+          pCtx.arc(px, py, p.size * (0.85 + pulse * 0.25), 0, Math.PI * 2);
+          pCtx.fill();
+        }
+
+        // Clean silver shockwave ring on click
+        for (let i = clickRipples.length - 1; i >= 0; i--) {
+          const rip = clickRipples[i];
+          rip.radius += 5.4;
+          rip.alpha *= 0.93;
+          if (rip.alpha < 0.015) {
+            clickRipples.splice(i, 1);
+            continue;
+          }
+          pCtx.lineWidth = 1.1;
+          pCtx.strokeStyle = `rgba(220, 226, 236, ${rip.alpha * 0.36})`;
+          pCtx.beginPath();
+          pCtx.arc(rip.x, rip.y, rip.radius, 0, Math.PI * 2);
+          pCtx.stroke();
+        }
+
+        pTime += 0.014 * curProfile.speed;
+      }
+
+      // ===================================================================
+      // 8. LAYER 1: THREE.JS STUDIO TITANIUM 3D SCENE (WITH SHADOW MAPS)
+      // ===================================================================
+      let webglReady = false;
+      let renderer, scene3D, camera;
+      let chainGroup, chainLinks = [];
+      let sphereGroup, sphereCubes = [];
+      let artifactGroup, artifacts = [];
+      let badgePivot, badgeAngleZ = 0, badgeVelZ = 0, badgeAngleY = 0, badgeVelY = 0;
+
+      const raycaster = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
+      const pointerNDC = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
+      const invSphereMatrix = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
+      const rayPlane = typeof THREE !== 'undefined' ? new THREE.Plane(new THREE.Vector3(0, 0, 1), -1.6) : null;
+      const hitWorld = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const hitLocal = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const cubeDir = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+
+      function createRoundedBoxGeometry(size, radius, segments) {
+        const shape = new THREE.Shape();
+        const half = size / 2 - radius;
+        shape.absarc(-half, -half, radius, Math.PI, Math.PI * 1.5, false);
+        shape.absarc(half, -half, radius, Math.PI * 1.5, Math.PI * 2, false);
+        shape.absarc(half, half, radius, 0, Math.PI * 0.5, false);
+        shape.absarc(-half, half, radius, Math.PI * 0.5, Math.PI, false);
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: size - radius * 2 + 0.0001,
+          bevelEnabled: true,
+          bevelSegments: segments,
+          steps: 1,
+          bevelSize: radius,
+          bevelThickness: radius,
+          curveSegments: segments
+        });
+        geo.center();
+        return geo;
+      }
+
+      function createStudioEnvMap() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const bg = ctx.createLinearGradient(0, 0, 0, 256);
+        bg.addColorStop(0, '#2a2f3d');
+        bg.addColorStop(0.45, '#0b0c10');
+        bg.addColorStop(0.55, '#1a1d26');
+        bg.addColorStop(1, '#08080b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 512, 256);
+
+        const panels = [
+          { x: 120, y: 60, r: 100, color: 'rgba(255, 255, 255, 0.92)' },
+          { x: 390, y: 68, r: 88, color: 'rgba(220, 230, 242, 0.72)' },
+          { x: 256, y: 205, r: 110, color: 'rgba(46, 229, 157, 0.30)' },
+          { x: 75, y: 175, r: 85, color: 'rgba(138, 36, 59, 0.34)' }
+        ];
+        panels.forEach((p) => {
+          const g = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.r);
+          g.addColorStop(0, p.color);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 512, 256);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        return tex;
+      }
+
+      function createBadgeTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 768;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 512, 768);
+        grad.addColorStop(0, '#222530');
+        grad.addColorStop(0.5, '#111218');
+        grad.addColorStop(1, '#1a1d26');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 768);
+
+        for (let y = 148; y < 270; y += 16) {
+          for (let x = 52; x < 460; x += 16) {
+            const w = Math.sin(x * 0.02 + y * 0.025) * 0.5 + 0.5;
+            if (w < 0.28) continue;
+            ctx.fillStyle = w > 0.72
+              ? `rgba(52, 211, 153, ${w * 0.85})`
+              : (w < 0.42 ? `rgba(138, 36, 59, ${w * 0.75})` : `rgba(148, 163, 184, ${w * 0.55})`);
+            ctx.beginPath();
+            ctx.arc(x, y, 2.2 + w * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.fillStyle = '#F3F4F2';
+        ctx.font = '700 50px "Space Grotesk", sans-serif';
+        ctx.fillText('DWORDDEXX', 52, 420);
+
+        ctx.fillStyle = '#8E929E';
+        ctx.font = '500 22px "Space Grotesk", sans-serif';
+        ctx.fillText('AI & Systems Developer', 52, 464);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(52, 595);
+        ctx.lineTo(460, 595);
+        ctx.stroke();
+
+        ctx.fillStyle = '#34D399';
+        ctx.font = '500 23px "JetBrains Mono", monospace';
+        ctx.fillText('@qqqqqqqiz', 52, 650);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function createRoundedCardGeometry(w, h, d, r) {
+        const shape = new THREE.Shape();
+        const x = -w / 2, y = -h / 2;
+        shape.moveTo(x + r, y);
+        shape.lineTo(x + w - r, y);
+        shape.quadraticCurveTo(x + w, y, x + w, y + r);
+        shape.lineTo(x + w, y + h - r);
+        shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        shape.lineTo(x + r, y + h);
+        shape.quadraticCurveTo(x, y + h, x, y + h - r);
+        shape.lineTo(x, y + r);
+        shape.quadraticCurveTo(x, y, x + r, y);
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: d,
+          bevelEnabled: true,
+          bevelSegments: 5,
+          steps: 1,
+          bevelSize: 0.045,
+          bevelThickness: 0.045,
+          curveSegments: 16
+        });
+        geo.center();
+
+        const pos = geo.attributes.position;
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+          uv.setXY(i, (pos.getX(i) + w / 2) / w, (pos.getY(i) + h / 2) / h);
+        }
+        return geo;
+      }
+
+      function initThree() {
+        try {
+          if (typeof THREE === 'undefined') return;
+          const canvas = document.getElementById('webgl-canvas');
+          renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.08;
+
+          scene3D = new THREE.Scene();
+          const envMap = createStudioEnvMap();
+          scene3D.environment = envMap;
+
+          camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+          camera.position.set(0, 0, 12.2);
+
+          scene3D.add(new THREE.AmbientLight(0xc8d0dc, 0.36));
+
+          const keyLight = new THREE.DirectionalLight(0xf1f5f9, 1.85);
+          keyLight.position.set(5, 9, 11);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.width = 1024;
+          keyLight.shadow.mapSize.height = 1024;
+          keyLight.shadow.camera.near = 1;
+          keyLight.shadow.camera.far = 32;
+          const d = 10;
+          keyLight.shadow.camera.left = -d;
+          keyLight.shadow.camera.right = d;
+          keyLight.shadow.camera.top = d;
+          keyLight.shadow.camera.bottom = -d;
+          keyLight.shadow.bias = -0.0005;
+          keyLight.shadow.radius = 3.5;
+          scene3D.add(keyLight);
+
+          const fillLight = new THREE.DirectionalLight(0x94a3b8, 0.38);
+          fillLight.position.set(-7, 3, 7);
+          scene3D.add(fillLight);
+
+          const rimEmerald = new THREE.PointLight(0x2ea878, 1.4, 26);
+          rimEmerald.position.set(0, -6.5, 5.5);
+          scene3D.add(rimEmerald);
+
+          const rimSlate = new THREE.PointLight(0x64748b, 1.6, 28);
+          rimSlate.position.set(-8.0, 3.0, 4.5);
+          scene3D.add(rimSlate);
+
+          // Satin Clearcoat Titanium / Obsidian / Pearl Chrome Materials
+          const satinChromeMat = new THREE.MeshPhysicalMaterial({
+            color: 0x262a36,
+            metalness: 0.90,
+            roughness: 0.24,
+            clearcoat: 0.95,
+            clearcoatRoughness: 0.14,
+            envMap,
+            envMapIntensity: 1.15
+          });
+
+          const softObsidianMat = new THREE.MeshPhysicalMaterial({
+            color: 0x101218,
+            metalness: 0.72,
+            roughness: 0.28,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.16,
+            envMap,
+            envMapIntensity: 1.05
+          });
+
+          const pearlChromeMat = new THREE.MeshPhysicalMaterial({
+            color: 0x5c6375,
+            metalness: 0.94,
+            roughness: 0.20,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.12,
+            envMap,
+            envMapIntensity: 1.35
+          });
+
+          // 1) Continuous 3D Chain pushed back (z = -2.2) so nothing clips it
+          chainGroup = new THREE.Group();
+          chainGroup.rotation.z = 0.26;
+          chainGroup.position.z = -2.2;
+          const linkGeo = new THREE.TorusGeometry(0.45, 0.135, 24, 48);
+          linkGeo.scale(1.48, 0.78, 1);
+
+          const numLinks = 27;
+          const spacingX = 0.86;
+          const startX = -((numLinks - 1) * spacingX) / 2;
+
+          for (let i = 0; i < numLinks; i++) {
+            const mesh = new THREE.Mesh(linkGeo, satinChromeMat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            const lx = startX + i * spacingX;
+            const norm = (i / (numLinks - 1)) * 2 - 1;
+            const catenaryY = (norm * norm - 0.5) * 0.58;
+            mesh.position.set(lx, catenaryY, 0);
+            mesh.userData = {
+              baseX: lx,
+              baseY: catenaryY,
+              baseRotX: (i % 2 === 0) ? 0.12 : Math.PI / 2 + 0.12,
+              idx: i
+            };
+            mesh.rotation.x = mesh.userData.baseRotX;
+            chainGroup.add(mesh);
+            chainLinks.push(mesh);
+          }
+          scene3D.add(chainGroup);
+
+          // 2) Home: Magnetic 3D Sphere of 54 Smooth Rounded Satin Cubes (z = 1.6)
+          sphereGroup = new THREE.Group();
+          sphereGroup.position.set(window.innerWidth < 1024 ? 0 : 3.25, 0.1, 1.6);
+          const roundedCubeGeo = createRoundedBoxGeometry(0.44, 0.11, 4);
+
+          const count = 54;
+          const radius = 2.08;
+          for (let i = 0; i < count; i++) {
+            const phi = Math.acos(1 - 2 * (i + 0.5) / count);
+            const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+            const tx = radius * Math.sin(phi) * Math.cos(theta);
+            const ty = radius * Math.sin(phi) * Math.sin(theta);
+            const tz = radius * Math.cos(phi);
+
+            const mat = (i % 6 === 0) ? pearlChromeMat : (i % 2 === 0 ? satinChromeMat : softObsidianMat);
+            const mesh = new THREE.Mesh(roundedCubeGeo, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.position.set(tx * 1.7, ty * 1.7, tz * 1.7);
+            mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+            mesh.userData = {
+              target: new THREE.Vector3(tx, ty, tz),
+              vel: new THREE.Vector3(),
+              phase: i * 0.4,
+              rotSpeed: new THREE.Vector3(
+                (Math.random() - 0.5) * 0.018,
+                (Math.random() - 0.5) * 0.018,
+                (Math.random() - 0.5) * 0.018
+              )
+            };
+            sphereGroup.add(mesh);
+            sphereCubes.push(mesh);
+          }
+          scene3D.add(sphereGroup);
+
+          // 3) Stack: 4 Floating Rounded 3D Geometric Artifacts (z = 1.8)
+          artifactGroup = new THREE.Group();
+
+          const capsuleCluster = new THREE.Group();
+          const capBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.44, 24), pearlChromeMat);
+          const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), pearlChromeMat);
+          capTop.position.y = 0.22;
+          const capBot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), pearlChromeMat);
+          capBot.position.y = -0.22;
+          const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 18, 36), satinChromeMat);
+          capRing.rotation.x = Math.PI / 3;
+          [capBody, capTop, capBot, capRing].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+          capsuleCluster.add(capBody, capTop, capBot, capRing);
+
+          const artMeshes = [
+            new THREE.Mesh(createRoundedBoxGeometry(0.62, 0.14, 4), pearlChromeMat),
+            new THREE.Mesh(new THREE.TorusKnotGeometry(0.32, 0.105, 72, 16), satinChromeMat),
+            new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 1), pearlChromeMat),
+            capsuleCluster
+          ];
+          const artPositions = [
+            [-3.9, 1.05, 1.8],
+            [3.9, 1.35, 1.8],
+            [-3.9, -1.35, 1.8],
+            [3.9, -1.05, 1.8]
+          ];
+          for (let i = 0; i < 4; i++) {
+            const obj = artMeshes[i];
+            if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+            obj.position.set(artPositions[i][0], artPositions[i][1], artPositions[i][2]);
+            obj.userData = { baseY: artPositions[i][1], phase: i * 1.5 };
+            artifactGroup.add(obj);
+            artifacts.push(obj);
+          }
+          artifactGroup.visible = false;
+          scene3D.add(artifactGroup);
+
+          // 4) Contact: Rounded 3D Metallic Badge (z = 2.0)
+          // Pivot is placed high above the screen so the chain hangs realistically from off-camera
+          const CHAIN_ANCHOR_Y = 7.6;
+          badgePivot = new THREE.Group();
+          badgePivot.position.set(window.innerWidth < 1024 ? 0 : -3.25, CHAIN_ANCHOR_Y, 2.0);
+
+          const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 16, 36), pearlChromeMat);
+          clasp.position.set(0, -0.18 - CHAIN_ANCHOR_Y, 0);
+          clasp.castShadow = true;
+          badgePivot.add(clasp);
+
+          // Thin vertical chain extending from the clasp up to the off-screen anchor
+          const thinLinkGeo = new THREE.TorusGeometry(0.11, 0.022, 12, 24);
+          thinLinkGeo.scale(0.68, 1.35, 1);
+          const thinLinkCount = 46;
+          const thinLinkStep = 0.23;
+          for (let i = 0; i < thinLinkCount; i++) {
+            const chainLink = new THREE.Mesh(thinLinkGeo, pearlChromeMat);
+            chainLink.position.set(0, 0.06 + i * thinLinkStep - CHAIN_ANCHOR_Y, 0);
+            chainLink.rotation.y = (i % 2 === 0) ? 0 : Math.PI / 2;
+            chainLink.castShadow = true;
+            badgePivot.add(chainLink);
+          }
+
+          const badgeTex = createBadgeTexture();
+          const badgeMatFace = new THREE.MeshPhysicalMaterial({
+            map: badgeTex,
+            bumpMap: badgeTex,
+            bumpScale: 0.012,
+            metalness: 0.48,
+            roughness: 0.22,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.12,
+            envMap,
+            envMapIntensity: 1.1
+          });
+          const badgeCard = new THREE.Mesh(createRoundedCardGeometry(2.15, 3.15, 0.07, 0.26), [badgeMatFace, satinChromeMat]);
+          badgeCard.position.set(0, -1.92 - CHAIN_ANCHOR_Y, 0);
+          badgeCard.castShadow = true;
+          badgeCard.receiveShadow = true;
+          badgePivot.add(badgeCard);
+
+          badgePivot.visible = false;
+          scene3D.add(badgePivot);
+
+          webglReady = true;
+          applyResponsive3D();
+        } catch (err) {
+          webglReady = false;
+        }
+      }
+
+      function applyResponsive3D() {
+        if (!webglReady || !sphereGroup || !badgePivot || !artifactGroup) return;
+        const w = window.innerWidth;
+        const isMobile = w < 640;
+        const isTablet = w >= 640 && w < 1024;
+        const CHAIN_ANCHOR_Y = 7.6;
+
+        if (isMobile) {
+          sphereGroup.position.set(0, -0.35, -0.4);
+          sphereGroup.scale.setScalar(0.72);
+          badgePivot.position.set(0, 1.55 + CHAIN_ANCHOR_Y * 0.68, -0.8);
+          badgePivot.scale.setScalar(0.68);
+          artifactGroup.scale.setScalar(0.62);
+        } else if (isTablet) {
+          sphereGroup.position.set(0, -0.1, 0.4);
+          sphereGroup.scale.setScalar(0.86);
+          badgePivot.position.set(0, 1.15 + CHAIN_ANCHOR_Y * 0.82, 0.2);
+          badgePivot.scale.setScalar(0.82);
+          artifactGroup.scale.setScalar(0.82);
+        } else {
+          sphereGroup.position.set(3.25, 0.1, 1.6);
+          sphereGroup.scale.setScalar(1.0);
+          badgePivot.position.set(-3.25, 0.15 + CHAIN_ANCHOR_Y, 2.0);
+          badgePivot.scale.setScalar(1.0);
+          artifactGroup.scale.setScalar(1.0);
+        }
+      }
+
+      window.addEventListener('resize', () => {
+        resizePhosphor();
+        updateNavIndicator();
+        if (webglReady && renderer && camera) {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          applyResponsive3D();
+        }
+      });
+
+      // ===================================================================
+      // 9. UNIFIED 60FPS ANIMATION LOOP
+      // ===================================================================
+      function animate(now) {
+        const t = now * 0.001;
+
+        pointer.x += (pointer.tx - pointer.x) * 0.24;
+        pointer.y += (pointer.ty - pointer.y) * 0.24;
+        pointer.vx *= 0.86;
+        pointer.vy *= 0.86;
+
+        renderPhosphor();
+
+        if (webglReady) {
+          if (chainRippleProgress >= 0) {
+            chainRippleProgress += 0.045;
+            if (chainRippleProgress > 1.6) chainRippleProgress = -1;
+          }
+
+          const targetChainY = currentScene === 0 ? -0.45 : (currentScene === 2 ? -0.25 : 0.0);
+          const targetChainZ = currentScene === 2 ? -2.8 : -2.2;
+          chainGroup.position.y += (targetChainY - chainGroup.position.y) * 0.1;
+          chainGroup.position.z += (targetChainZ - chainGroup.position.z) * 0.1;
+
+          for (let i = 0; i < chainLinks.length; i++) {
+            const link = chainLinks[i];
+            const normIdx = i / (chainLinks.length - 1);
+            const ripplePos = chainRippleDir > 0 ? chainRippleProgress : (1.2 - chainRippleProgress);
+            const ripple = chainRippleProgress >= 0
+              ? Math.exp(-Math.pow((normIdx - ripplePos) * 5.2, 2))
+              : 0;
+
+            const wave = Math.sin(t * 1.5 + i * 0.35) * 0.08;
+            const mousePull = Math.exp(-Math.pow((link.userData.baseX - pointer.x * 7.5), 2) * 0.16);
+            link.position.y = link.userData.baseY + wave + pointer.y * mousePull * 0.48 + ripple * 0.46 * chainRippleDir;
+            link.rotation.x = link.userData.baseRotX + mousePull * 0.55 + ripple * Math.PI * 0.68 * chainRippleDir;
+            link.rotation.y = Math.sin(t * 1.0 + i * 0.24) * 0.09;
+          }
+
+          sphereGroup.visible = (currentScene === 0);
+          if (sphereGroup.visible) {
+            sphereGroup.rotation.y += 0.0045 + pointer.x * 0.004;
+            sphereGroup.rotation.x += 0.002 + pointer.y * 0.003;
+            sphereBurst *= 0.88;
+
+            let hasCursorHit = false;
+            if (raycaster && pointerNDC && hitWorld && hitLocal && invSphereMatrix) {
+              pointerNDC.set(pointer.tx, pointer.ty);
+              raycaster.setFromCamera(pointerNDC, camera);
+              if (raycaster.ray.intersectPlane(rayPlane, hitWorld)) {
+                sphereGroup.updateMatrixWorld();
+                invSphereMatrix.copy(sphereGroup.matrixWorld).invert();
+                hitLocal.copy(hitWorld).applyMatrix4(invSphereMatrix);
+                hasCursorHit = hitWorld.distanceTo(sphereGroup.position) < 4.2;
+              }
+            }
+
+            for (let i = 0; i < sphereCubes.length; i++) {
+              const c = sphereCubes[i];
+              const tgt = c.userData.target;
+              const vel = c.userData.vel;
+              const breathe = 1 + Math.sin(t * 1.7 + c.userData.phase) * 0.045;
+
+              let restX = tgt.x * (breathe + sphereBurst * 0.35);
+              let restY = tgt.y * (breathe + sphereBurst * 0.35);
+              let restZ = tgt.z * (breathe + sphereBurst * 0.35);
+
+              if (hasCursorHit && cubeDir) {
+                cubeDir.subVectors(tgt, hitLocal);
+                const dist = cubeDir.length();
+                const scatterRadius = 1.75;
+                if (dist < scatterRadius && dist > 0.001) {
+                  const force = Math.pow(1 - dist / scatterRadius, 1.8) * 0.58;
+                  cubeDir.normalize();
+                  restX += cubeDir.x * force;
+                  restY += cubeDir.y * force;
+                  restZ += cubeDir.z * force;
+                }
+              }
+
+              vel.x += (restX - c.position.x) * 0.11;
+              vel.y += (restY - c.position.y) * 0.11;
+              vel.z += (restZ - c.position.z) * 0.11;
+              vel.multiplyScalar(0.80);
+
+              c.position.add(vel);
+              c.rotation.x += c.userData.rotSpeed.x + vel.length() * 0.035;
+              c.rotation.y += c.userData.rotSpeed.y + vel.length() * 0.035;
+            }
+          }
+
+          artifactGroup.visible = (currentScene === 1);
+          if (artifactGroup.visible) {
+            for (let i = 0; i < artifacts.length; i++) {
+              const a = artifacts[i];
+              const isActive = (hoveredArtifact === i || selectedArtifact === i);
+              const boost = isActive ? 4.8 : 1.0;
+              a.rotation.x += 0.009 * boost;
+              a.rotation.y += 0.013 * boost;
+              a.position.y = a.userData.baseY + Math.sin(t * 1.65 + a.userData.phase) * 0.13;
+              const s = isActive ? 1.32 : 1.0;
+              a.scale.lerp(new THREE.Vector3(s, s, s), 0.16);
+            }
+          }
+
+          badgePivot.visible = (currentScene === 3);
+          if (badgePivot.visible) {
+            if (badgeSpinImpulse > 0) {
+              badgeVelY += badgeSpinImpulse;
+              badgeVelZ += (pointer.tx >= 0 ? -0.025 : 0.025);
+              badgeSpinImpulse = 0;
+            }
+
+            // Realistic long-pendulum sway from the off-screen anchor
+            badgeVelZ += (-0.018 * badgeAngleZ) - pointer.vx * 0.0014;
+            badgeVelZ *= 0.935;
+            badgeAngleZ = Math.max(-0.18, Math.min(0.18, badgeAngleZ + badgeVelZ));
+
+            badgeVelY *= 0.94;
+            badgeAngleY += badgeVelY;
+
+            badgePivot.rotation.z = badgeAngleZ;
+            badgePivot.rotation.y = badgeAngleY + pointer.x * 0.36;
+            badgePivot.rotation.x = pointer.y * 0.08;
+          }
+
+          renderer.render(scene3D, camera);
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // ===================================================================
+      // 10. BOOT ON WINDOW LOAD
+      // ===================================================================
+      window.onload = function () {
+        buildHeroWordmark();
+        renderWorksTrack();
+        updateNavIndicator();
+        resizePhosphor();
+        initThree();
+        syncGitHubRepos();
+        requestAnimationFrame(animate);
+      };
+
+    })();
+  </script>
+</body>
+</html>
